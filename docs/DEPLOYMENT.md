@@ -1,5 +1,14 @@
 # Pockit Backend Production Deployment (Render + Neon)
 
+## Environment Separation
+
+| Environment | Source of `DATABASE_URL` | Database |
+| --- | --- | --- |
+| **LOCAL** | `backend/.env` *(gitignored, local only)* | Local PostgreSQL (`localhost`) |
+| **PRODUCTION** | Render Environment Variables *(never committed)* | Neon PostgreSQL (`neondb`) |
+
+Do **not** replace `backend/.env` with your production Neon connection string. Never put `DATABASE_URL` in `mobile/`.
+
 ## 1. Existing Neon PostgreSQL database
 
 Already provisioned and verified:
@@ -9,8 +18,6 @@ Already provisioned and verified:
 - **Region:** AWS Singapore
 - **Database:** `neondb` (PostgreSQL 18)
 - **Schema:** `expenses` table, `Category` enum (all 8 values), required indexes — verified
-
-> **Note:** Keep `DATABASE_URL` strictly in Render's environment variables. Never commit it or expose it to `mobile/`.
 
 ## 2. Deploy `backend/` on Render
 
@@ -28,19 +35,20 @@ A Render Blueprint is included at [render.yaml](../render.yaml). Either connect 
 | Start Command | `npm start` |
 | Health Check Path | `/health` |
 
-Environment variables:
+Environment variables to set in Render:
 
 | Key | Value |
 | --- | --- |
+| `DATABASE_URL` | `<your existing Neon neondb connection string>` |
 | `NODE_ENV` | `production` |
 | `TZ` | `Asia/Kolkata` |
-| `DATABASE_URL` | `<paste your Neon neondb connection string>` |
+| `PORT` | `3000` *(optional; Render may also inject its own `PORT`, which `server.ts` respects)* |
 
-> Do **not** set `PORT` manually — Render injects `PORT` automatically and `backend/src/server.ts` binds to `0.0.0.0:${PORT}`.
->
 > `--include=dev` ensures `prisma`, `typescript`, and `@types/*` are installed during the build even with `NODE_ENV=production`.
 >
-> `startCommand` intentionally uses `npm start` (not `npm run db:deploy`) because the Neon `expenses` table already exists. If future migrations are added and `_prisma_migrations` is not yet baselined on Neon, run `npx prisma migrate resolve --applied 20261226184928_init` once against Neon first.
+> `backend/src/server.ts` binds to `0.0.0.0:${PORT}`, respects `process.env.PORT`, and handles graceful `SIGTERM`/`SIGINT` shutdown via `prisma.$disconnect()`.
+>
+> `startCommand` intentionally uses `npm start` (not `npm run db:deploy`) because the Neon `expenses` table already exists. For future migrations, run `npm run db:deploy` (`prisma migrate deploy`) — if `_prisma_migrations` is not yet baselined on Neon, run `npx prisma migrate resolve --applied 20261226184928_init` once against Neon first.
 >
 > `/health` intentionally skips querying PostgreSQL so Neon can scale to zero and conserve free compute hours.
 
@@ -54,6 +62,8 @@ curl -fsS https://<RENDER_URL>/api/expenses/summary
 ```
 
 ## 4. Connect mobile & Apple App Intents to HTTPS
+
+Only after Render is live and verified:
 
 1. Set `EXPO_PUBLIC_API_BASE_URL=https://<RENDER_URL>` in `mobile/.env` (or EAS env).
 2. Set `expo.ios.infoPlist.PockitAPIBaseURL` in `mobile/app.json` to `https://<RENDER_URL>`.
