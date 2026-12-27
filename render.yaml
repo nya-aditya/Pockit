@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: pockit-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    # --include=dev ensures prisma, typescript, and @types/* install even when NODE_ENV=production
+    buildCommand: npm ci --include=dev && npm run db:generate && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: Asia/Kolkata
+      - key: DATABASE_URL
+        sync: false
