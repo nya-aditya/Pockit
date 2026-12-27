@@ -92,7 +92,7 @@ export default function DashboardScreen() {
           sublabel={
             delta !== null
               ? `${delta > 0 ? "+" : ""}${delta}% vs last month`
-              : `${summary?.count ?? 0} expenses`
+              : `${summary?.count ?? 0} ${summary?.count === 1 ? "expense" : "expenses"}`
           }
         />
       </View>
